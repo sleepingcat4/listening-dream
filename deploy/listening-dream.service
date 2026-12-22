@@ -1,0 +1,28 @@
+[Unit]
+Description=Listening Dream audio search
+After=network-online.target listening-dream-resolver.service
+Requires=listening-dream-resolver.service
+Wants=network-online.target
+[Service]
+User=listening-dream
+Group=listening-dream
+WorkingDirectory=/opt/listening-dream/runtime/current
+Environment=LISTENING_DREAM_INDEX_DIR=/opt/listening-dream/data/index
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+Environment=LISTENING_DREAM_RESOLVER_SOCKET=/run/listening-dream-resolver/resolve.sock
+ExecStart=/opt/listening-dream/runtime/current/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 18921 --workers 1 --no-access-log --no-server-header
+Restart=on-failure
+RestartSec=5
+MemoryHigh=256M
+MemoryMax=512M
+CPUQuota=60%
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+RestrictSUIDSGID=true
+UMask=0077
+[Install]
+WantedBy=multi-user.target
