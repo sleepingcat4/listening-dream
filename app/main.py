@@ -47,7 +47,7 @@ def health(request:Request):return {'status':'ok','indexed':request.app.state.in
 @app.get('/api/stats')
 def stats(request:Request):return request.app.state.index.stats()
 @app.get('/api/search')
-async def search(request:Request,q:str=Query('',max_length=160),vocals:Literal['all','yes','no','unknown']='all',length:Literal['all','short','medium','long','unknown']='all',sort:Literal['relevance','recent','popular']='relevance',page:int=Query(0,ge=0,le=150),size:int=Query(24,ge=1,le=48)):
+async def search(request:Request,q:str=Query('',max_length=160),vocals:Literal['all','yes','no','unknown']='all',length:Literal['all','short','medium','long','unknown']='all',sort:Literal['relevance','recent','popular']='relevance',page:int=Query(0,ge=0,le=20000),size:int=Query(24,ge=1,le=48)):
  async with request.app.state.search_slots:return await run_in_threadpool(request.app.state.index.search,q,vocals,length,sort,page,size)
 @app.get('/api/suggest')
 def suggest(request:Request,q:str=Query('',min_length=2,max_length=100)):return {'suggestions':request.app.state.index.suggest(q)}
