@@ -12,7 +12,7 @@ Search titles, source sound prompts and available lyrics; filter by duration and
 - A memory-mapped **MARISA RecordTrie** stores the vocabulary and document frequency for bounded prefix suggestions.
 - Only files listed in **uploaded checksum receipts** are indexed. The 281,037 source records include 858 excluded audio records; the published index joins receipts to source metadata and audio assignments, yielding **280,179 uploaded tracks**.
 - The index is pinned to HF revision `176376de07f450726cad6839880fbc62a7d872de`. Metadata archive SHA-256 values are checked before building. Status/value wrappers are handled explicitly; unavailable values remain unknown. Unknown vocal labels do not imply instrumental music, and the presence of lyrics is not a verified vocal label.
-- Search results are bounded to 10,000 candidates and eight query tokens, with a 160-character query limit and bounded pagination. `limited` reports when the candidate count is capped. Results expose opaque IDs and metadata, not upstream audio paths, creator usernames or original-source links. Lyrics are searchable but are not returned in the public API.
+- Search results are bounded to 10,000 candidates and eight query tokens, with a 160-character query limit and bounded pagination. `limited` reports when the candidate count is capped. Results expose opaque IDs and metadata, not upstream audio paths, creator usernames or original-source links. Titles are capped at 300 characters, prompts at 4,000, and lyrics at 30,000 per record. Lyrics are searchable within that limit but are not returned in the public API.
 
 ## Local setup
 
