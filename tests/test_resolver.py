@@ -27,3 +27,15 @@ def test_resolver_rejects_unknown_ids_and_untrusted_redirects(catalog,tmp_path,m
  with patch('deploy.resolver.build_opener',return_value=opener):
   with pytest.raises(ValueError):r.resolve(ident)
  assert opener.open.call_count==1
+
+def test_ai_cover_resolver_uses_pinned_repo_and_rejects_metadata(catalog,tmp_path,monkeypatch):
+ import sqlite3
+ db=sqlite3.connect(catalog/'catalog.sqlite3')
+ db.execute("insert into media(opaque,path,title,source,revision) values(?,?,?,?,?)",('e'*24,'songs/12345678-1111-2222-3333-444444444444/audio.m4a','Original','ai-cover','c'*40))
+ db.execute("insert into media(opaque,path,title,source,revision) values(?,?,?,?,?)",('f'*24,'metadata/song','Metadata','mureka','b'*40));db.commit();db.close()
+ r=configured(catalog,tmp_path,monkeypatch);headers=Message();headers['Location']='https://us.aws.cdn.hf.co/cover';opener=Mock();opener.open.side_effect=HTTPError('https://huggingface.co/source',302,'redirect',headers,None)
+ with patch('deploy.resolver.build_opener',return_value=opener):
+  assert r.resolve('e'*24)=='https://us.aws.cdn.hf.co/cover'
+  with pytest.raises(ValueError):r.resolve('f'*24)
+ assert '/datasets/teamsleeping/AI-Cover/resolve/'+('c'*40)+'/songs/' in opener.open.call_args.args[0].full_url
+ assert opener.open.call_count==1
