@@ -11,9 +11,9 @@ class SearchIndex:
    db=sqlite3.connect('file:'+str(self.root/'catalog.sqlite3')+'?mode=ro&immutable=1',uri=True);db.row_factory=sqlite3.Row;db.execute('pragma cache_size=-4096');self.local.db=db
   return self.local.db
  def media(self,opaque):return self.db().execute('select * from media where opaque=?',(opaque,)).fetchone()
- def stats(self):return {k:self.manifest[k] for k in ('total','lyrics_available','duration_available','vocal_labels')}
+ def stats(self):return {**{k:self.manifest[k] for k in ('total','lyrics_available','duration_available','vocal_labels')},'sources':self.manifest.get('sources',{'lyria':self.manifest['total']})}
  def public(self,row):
-  return {**{k:row[k] for k in ('title','prompt','duration','published','favorites','plays','vocals','has_lyrics')},'id':row['opaque'],'media_url':'/media/'+row['opaque']}
+  return {**{k:row[k] for k in ('title','prompt','duration','published','favorites','plays','vocals','has_lyrics')},'id':row['opaque'],'source':row['source'] if 'source' in row.keys() else 'lyria','playable':bool(row['path']) and ('source' not in row.keys() or row['source']!='mureka'),'media_url':'/media/'+row['opaque'] if row['path'] and ('source' not in row.keys() or row['source']!='mureka') else None}
  def suggest(self,query):
   words=tokenize(query)
   if not words:return []
@@ -21,8 +21,9 @@ class SearchIndex:
   prefix=''.join(c for c in unicodedata.normalize('NFD',words[-1]) if not unicodedata.combining(c))
   keys=list(itertools.islice(self.trie.iterkeys(prefix),128));keys.sort(key=lambda k:(-self.trie[k][0][0],k))
   return keys[:8]
- def search(self,query='',vocals='all',length='all',sort='relevance',page=0,size=24):
+ def search(self,query='',vocals='all',length='all',sort='relevance',page=0,size=24,source='all'):
   db=self.db();words=list(dict.fromkeys(tokenize(query)))[:8];params=[];conditions=[]
+  if source!='all':conditions.append('m.source=?');params.append(source)
   if vocals in ('yes','no','unknown'):
    conditions.append({'yes':'m.vocals=1','no':'m.vocals=0','unknown':'m.vocals is null'}[vocals])
   if length!='all':
@@ -30,7 +31,7 @@ class SearchIndex:
   base='media m';limited=False
   if words:
    base+=' join search on search.rowid=m.id';conditions.insert(0,'search match ?')
-   params.append(' AND '.join('"'+w.replace('"','""')+'"'+('*' if i==len(words)-1 else '') for i,w in enumerate(words)))
+   params.insert(0,' AND '.join('"'+w.replace('"','""')+'"'+('*' if i==len(words)-1 else '') for i,w in enumerate(words)))
   where=' where '+' and '.join(conditions) if conditions else ''
   # Bound expensive common-prefix queries and mark counts honestly.
   budget=10000 if words else None

@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from .search import SearchIndex
 from .common import REPO
+from . import seo
 ROOT=Path(__file__).resolve().parents[1];INDEX=Path(os.environ.get('LISTENING_DREAM_INDEX_DIR',ROOT/'data/index'))
 
 def allowed_upstream(url):
@@ -39,6 +40,8 @@ app=FastAPI(title='Listening Dream',docs_url=None,redoc_url=None,openapi_url=Non
 @app.middleware('http')
 async def headers(request,call_next):
  response=await call_next(request)
+ if request.url.path.startswith(('/media/','/api/')) or response.status_code>=400:response.headers['X-Robots-Tag']='noindex, follow'
+ if request.url.path.startswith('/media/') and re.fullmatch('[a-f0-9]{24}',request.url.path.rsplit('/',1)[-1]):response.headers['Link']='<'+seo.BASE+'/track/'+request.url.path.rsplit('/',1)[-1]+'>; rel="canonical"'
  response.headers['X-Content-Type-Options']='nosniff';response.headers['Referrer-Policy']='no-referrer'
  response.headers['Content-Security-Policy']="default-src 'self'; img-src 'self' data:; media-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
  return response
@@ -47,17 +50,17 @@ def health(request:Request):return {'status':'ok','indexed':request.app.state.in
 @app.get('/api/stats')
 def stats(request:Request):return request.app.state.index.stats()
 @app.get('/api/search')
-async def search(request:Request,q:str=Query('',max_length=160),vocals:Literal['all','yes','no','unknown']='all',length:Literal['all','short','medium','long','unknown']='all',sort:Literal['relevance','recent','popular']='relevance',page:int=Query(0,ge=0,le=20000),size:int=Query(24,ge=1,le=48)):
- async with request.app.state.search_slots:return await run_in_threadpool(request.app.state.index.search,q,vocals,length,sort,page,size)
+async def search(request:Request,q:str=Query('',max_length=160),vocals:Literal['all','yes','no','unknown']='all',length:Literal['all','short','medium','long','unknown']='all',sort:Literal['relevance','recent','popular']='relevance',page:int=Query(0,ge=0,le=20000),size:int=Query(24,ge=1,le=48),source:Literal['all','lyria','mureka','ai-cover']='all'):
+ async with request.app.state.search_slots:return await run_in_threadpool(request.app.state.index.search,q,vocals,length,sort,page,size,source)
 @app.get('/api/suggest')
 def suggest(request:Request,q:str=Query('',min_length=2,max_length=100)):return {'suggestions':request.app.state.index.suggest(q)}
 @app.api_route('/media/{opaque}',methods=['GET','HEAD'])
 async def media(opaque:str,request:Request):
  if not re.fullmatch(r'[a-f0-9]{24}',opaque):raise HTTPException(404,'Media not found')
  row=await run_in_threadpool(request.app.state.index.media,opaque)
- if row is None:raise HTTPException(404,'Media not found')
+ if row is None or not row['path'] or ('source' in row.keys() and row['source']=='mureka'):raise HTTPException(404,'Media not found')
  video=True;method=request.method;byte_range=bounded_range(request.headers.get('range'),video) if method=='GET' else None
- revision=request.app.state.index.manifest['revision'];url=f'https://huggingface.co/datasets/{REPO}/resolve/{revision}/'+quote(row['path'],safe='/')
+ revision=(row['revision'] if 'revision' in row.keys() else None) or request.app.state.index.manifest['revision'];repo='teamsleeping/AI-Cover' if 'source' in row.keys() and row['source']=='ai-cover' else REPO;url=f'https://huggingface.co/datasets/{repo}/resolve/{revision}/'+quote(row['path'],safe='/')
  if not allowed_upstream(url):raise HTTPException(502,'Media unavailable')
  try:await asyncio.wait_for(request.app.state.media_slots.acquire(),timeout=3)
  except asyncio.TimeoutError:raise HTTPException(503,'Media is busy; please retry')
@@ -109,5 +112,19 @@ async def media(opaque:str,request:Request):
   if isinstance(error,HTTPException):raise
   raise HTTPException(502,'Media temporarily unavailable') from None
 @app.get('/')
-def homepage():return FileResponse(ROOT/'web/index.html')
+def homepage(request:Request):return Response(seo.home((ROOT/'web/index.html').read_text(),request.app.state.index,dict(request.query_params)),media_type='text/html')
+@app.get('/robots.txt')
+def robots():return Response('User-agent: *\nAllow: /\nSitemap: '+seo.BASE+'/sitemap.xml\n',media_type='text/plain')
+@app.get('/sitemap.xml')
+def sitemap(request:Request):return Response(seo.sitemap(request.app.state.index),media_type='application/xml')
+@app.get('/collections/{source}')
+def collection(source:str,request:Request,page:int=Query(1,ge=1,le=20000)):
+ html=seo.collection(request.app.state.index,source,page)
+ if html is None:raise HTTPException(404,'Collection not found')
+ return Response(html,media_type='text/html')
+@app.get('/track/{opaque}')
+def track(opaque:str,request:Request):
+ html=seo.track(request.app.state.index,opaque)
+ if html is None:raise HTTPException(404,'Track not found')
+ return Response(html,media_type='text/html')
 app.mount('/assets',StaticFiles(directory=ROOT/'web'),name='assets')

@@ -1,0 +1,27 @@
+import json,sqlite3
+from fastapi.testclient import TestClient
+from app import main
+from app.search import SearchIndex
+from scripts.refresh_collections import rebuild
+
+def test_source_membership_metadata_only_and_crawlable_pages(catalog,tmp_path,monkeypatch):
+ out=tmp_path/'combined'
+ snapshots={'mureka':('b'*40,[{'song_id':'song-one','title':'Midnight Motion','model':'V9.6','tags':['dance'],'duration_seconds':120}]),'ai-cover':('c'*40,[{'id':'12345678-1111-2222-3333-444444444444','title':'Original Dream','model':'Lyria 4','audio_sha256':'d'*64,'prompt':'Original ambient music','duration_seconds':100,'generated_lyrics':'original fixture words'}])}
+ rebuild(catalog,out,snapshots);index=SearchIndex(out)
+ assert index.stats()['sources']=={'lyria':3,'mureka':1,'ai-cover':1}
+ mureka=index.search(source='mureka')['items'];assert len(mureka)==1 and mureka[0]['media_url'] is None and not mureka[0]['playable']
+ cover=index.search(source='ai-cover')['items'][0];assert cover['playable'] and cover['media_url'].startswith('/media/')
+ assert index.search('dance',source='mureka')['total']==1
+ monkeypatch.setattr(main,'INDEX',out)
+ with TestClient(main.app) as client:
+  assert client.get('/api/search?source=bad').status_code==422
+  assert client.get('/media/'+mureka[0]['id']).status_code==404
+  home=client.get('/');assert 'href="/track/' in home.text and 'href="/collections/mureka"' in home.text
+  assert home.text==client.get('/',headers={'User-Agent':'Googlebot'}).text
+  assert 'content="noindex,follow"' in client.get('/?q=dream').text
+  assert 'Metadata only' in client.get('/track/'+mureka[0]['id']).text
+  assert '<audio ' in client.get('/track/'+cover['id']).text
+  assert client.get('/collections/mureka?page=2').status_code==404
+  assert client.get('/collections/unknown').status_code==404
+  assert '/collections/ai-cover' in client.get('/sitemap.xml').text
+  assert '/sitemap.xml' in client.get('/robots.txt').text

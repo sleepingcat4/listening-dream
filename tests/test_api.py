@@ -29,7 +29,9 @@ def test_bounded_audio_ranges_mask_origin(client):
  assert seen[0].headers['range']=='bytes=0-8388607'
  assert r.headers['content-type'].startswith('audio/')
  assert r.headers['content-disposition']=='inline' and r.headers['cache-control']=='private, no-store'
- assert not any(key in r.headers for key in ('location','link','set-cookie'))
+ assert not any(key in r.headers for key in ('location','set-cookie'))
+ assert r.headers['link']=='<https://listening-dream.sleeping-ai.com/track/'+opaque+'>; rel="canonical"'
+ assert r.headers['x-robots-tag']=='noindex, follow'
  assert 'signed' not in str(r.headers) and not any('authorization' in req.headers for req in seen)
  assert main.app.state.media_slots._value==32
 def test_head_releases_slot(client):

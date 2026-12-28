@@ -33,11 +33,12 @@ def normalize(row,path):
 
 def create(db):
  db.executescript('''PRAGMA journal_mode=WAL;
- CREATE TABLE media(id INTEGER PRIMARY KEY,opaque TEXT UNIQUE NOT NULL,path TEXT UNIQUE NOT NULL,title TEXT,prompt TEXT,duration REAL,published TEXT,favorites INTEGER,plays INTEGER,vocals INTEGER,has_lyrics INTEGER);
+ CREATE TABLE media(id INTEGER PRIMARY KEY,opaque TEXT UNIQUE NOT NULL,path TEXT UNIQUE NOT NULL,title TEXT,prompt TEXT,duration REAL,published TEXT,favorites INTEGER,plays INTEGER,vocals INTEGER,has_lyrics INTEGER,source TEXT NOT NULL DEFAULT 'lyria',revision TEXT);
  CREATE VIRTUAL TABLE search USING fts5(title,prompt,lyrics,tokenize='unicode61 remove_diacritics 2',prefix='2 3 4');
  CREATE INDEX media_published ON media(published DESC,opaque);
  CREATE INDEX media_favorites ON media(favorites DESC,opaque);
  CREATE INDEX media_duration ON media(duration);
+ CREATE INDEX media_source ON media(source);
  CREATE INDEX media_vocals ON media(vocals);
  ''')
 def add(db,row,path):
@@ -51,7 +52,7 @@ def finish(db,out,revision,extra=None):
  words=[(term,(count,)) for term,count in db.execute('select term,doc from vocab') if len(term)>=2]
  marisa_trie.RecordTrie('<I',words).save(str(out/'terms.marisa'))
  total=db.execute('select count(*) from media').fetchone()[0]
- manifest={'version':1,'repository':REPO,'revision':revision,'total':total,'terms':len(words),'built_at':time.time(),'lyrics_available':db.execute('select count(*) from media where has_lyrics=1').fetchone()[0],'duration_available':db.execute('select count(*) from media where duration is not null').fetchone()[0],'vocal_labels':{str(k):v for k,v in db.execute('select vocals,count(*) from media group by vocals')},**(extra or {})}
+ manifest={'version':1,'repository':REPO,'revision':revision,'total':total,'terms':len(words),'sources':{k:v for k,v in db.execute('select source,count(*) from media group by source')},'built_at':time.time(),'lyrics_available':db.execute('select count(*) from media where has_lyrics=1').fetchone()[0],'duration_available':db.execute('select count(*) from media where duration is not null').fetchone()[0],'vocal_labels':{str(k):v for k,v in db.execute('select vocals,count(*) from media group by vocals')},**(extra or {})}
  (out/'manifest.json').write_text(json.dumps(manifest,indent=2));db.commit();db.execute('pragma wal_checkpoint(truncate)');db.close();return manifest
 def sha(path):
  h=hashlib.sha256()

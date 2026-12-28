@@ -25,13 +25,17 @@ class Resolver:
     stamp,url=self.cache[ident]
     if stamp>time.time():self.cache.move_to_end(ident);return url
     del self.cache[ident]
-  db=sqlite3.connect(self.db_uri,uri=True)
-  try:row=db.execute('select path from media where opaque=?',(ident,)).fetchone()
+  db=sqlite3.connect(self.db_uri,uri=True);db.row_factory=sqlite3.Row
+  try:row=db.execute('select * from media where opaque=?',(ident,)).fetchone()
   finally:db.close()
   if not row:raise ValueError('Unknown media')
-  path=row[0]
-  if not re.fullmatch(r'audio/\d{3}/[a-f0-9-]{36}\.m4a',path):raise ValueError('Invalid catalog path')
-  url='https://huggingface.co/datasets/'+self.repo+'/resolve/'+self.revision+'/'+quote(path,safe='/')
+  path=row['path'];source=row['source'] if 'source' in row.keys() else 'lyria'
+  pattern=r'audio/\d{3}/[a-f0-9-]{36}\.m4a' if source=='lyria' else r'songs/[a-f0-9-]{36}/audio\.m4a' if source=='ai-cover' else r'(?!)'
+  if not isinstance(path,str) or not re.fullmatch(pattern,path):raise ValueError('Invalid catalog path')
+  repo=self.repo if source=='lyria' else 'teamsleeping/AI-Cover'
+  revision=(row['revision'] if 'revision' in row.keys() else None) or self.revision
+  if not re.fullmatch('[a-f0-9]{40}',revision):raise ValueError('Invalid revision')
+  url='https://huggingface.co/datasets/'+repo+'/resolve/'+revision+'/'+quote(path,safe='/')
   with self.fetch_slots:return self.fetch(ident,url)
  def fetch(self,ident,url):
   opener=build_opener(NoRedirect)

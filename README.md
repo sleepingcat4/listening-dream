@@ -62,3 +62,22 @@ node --check web/app.js
 Tests cover normalization and missing wrappers, lexical/prefix/lyric matching, Unicode accent handling, filters, sorting, pagination, path validation, opaque public records, streamed range/HEAD behavior, private-origin headers, resolver credential scoping and disallowed redirects. Production checks additionally verify indexed counts and real audio range requests. Browser visual checks depend on an available connected browser; static/API tests do not establish device-specific playback behavior.
 
 The **code** is MIT licensed; see [LICENSE](LICENSE). That license does not apply to audio, lyrics or third-party metadata. The collection's source labels, rights flags, popularity counts and model attribution are retained as source claims, not independently verified. Dataset availability does not establish a license to reuse its contents. This project is not affiliated with Google, Flow Music or Hugging Face.
+
+Lyria, AI-Cover and Mureka now share one search. AI-Cover joins verified uploaded
+song metadata with its HF audio; Mureka is explicitly metadata-only and never
+shows a playback control. A collection selector keeps their results separate.
+Source song IDs are namespaced before hashing, so overlapping identifiers cannot
+collide. Source snapshots are pinned to HF commits.
+
+`python scripts/refresh_collections.py --base data/index --output data/index-new --cache data/hf-cache`
+builds a new immutable catalog from the existing receipt-verified Lyria index and
+metadata-only downloads. Install `pyarrow` in the separate refresh environment.
+The root-managed refresh timer runs every six hours with CPU/IO/memory limits,
+retains rollback generations, and never downloads audio. HF credentials remain
+outside the app and GitHub Actions. Apply resolver/service templates separately
+when provisioning; normal pushes deploy application code only.
+
+Collection and track pages are server-rendered, have their own canonical URLs,
+and are reachable through HTML links. `/robots.txt` advertises `/sitemap.xml`.
+Search variants and raw media endpoints are excluded from indexing; playable
+media responses point to their corresponding track page with an HTTP canonical.

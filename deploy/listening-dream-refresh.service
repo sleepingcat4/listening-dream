@@ -1,0 +1,14 @@
+[Unit]
+Description=Listening Dream metadata-only collection refresh
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/opt/listening-dream/refresh.sh
+LoadCredential=hf-token:/root/.cache/huggingface/token
+Environment=PYTHONDONTWRITEBYTECODE=1
+Nice=15
+CPUQuota=20%
+MemoryMax=1G
+IOWeight=10
+TimeoutStartSec=45min
+UMask=0027
