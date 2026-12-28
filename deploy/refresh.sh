@@ -5,7 +5,19 @@ exec 9>"$base/runtime/index-refresh.lock"
 flock -n 9 || exit 0
 out="$base/data/index-$(date -u +%Y%m%dT%H%M%SZ)"
 published=0
-trap 'if [[ "$published" != 1 && -d "$out" ]]; then rm -rf -- "$out"; fi' EXIT
+cleanup() {
+ result=$?
+ if [[ "$published" != 1 ]]; then
+  if [[ "$(readlink -f "$base/data/index" || true)" == "$out" && -n "${previous:-}" ]]; then
+   ln -sfn "$previous" "$base/data/index-next"
+   mv -Tf "$base/data/index-next" "$base/data/index"
+   systemctl restart listening-dream-resolver listening-dream || true
+  fi
+  if [[ "$(readlink -f "$base/data/index" || true)" != "$out" && -d "$out" ]]; then rm -rf -- "$out"; fi
+ fi
+ return "$result"
+}
+trap cleanup EXIT
 export HF_TOKEN_PATH="$CREDENTIALS_DIRECTORY/hf-token"
 export HF_HOME="$base/cache/huggingface"
 export HF_HUB_DISABLE_PROGRESS_BARS=1
