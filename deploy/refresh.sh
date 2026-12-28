@@ -4,6 +4,8 @@ base=/opt/listening-dream
 exec 9>"$base/runtime/index-refresh.lock"
 flock -n 9 || exit 0
 out="$base/data/index-$(date -u +%Y%m%dT%H%M%SZ)"
+published=0
+trap 'if [[ "$published" != 1 && -d "$out" ]]; then rm -rf -- "$out"; fi' EXIT
 export HF_TOKEN_PATH="$CREDENTIALS_DIRECTORY/hf-token"
 export HF_HOME="$base/cache/huggingface"
 export HF_HUB_DISABLE_PROGRESS_BARS=1
@@ -21,6 +23,7 @@ if ! curl --retry 5 --retry-connrefused --retry-delay 2 --fail --silent http://1
  systemctl restart listening-dream-resolver listening-dream
  exit 1
 fi
+published=1
 # Retain the original Lyria base and two most recent successful generations.
 python3 - "$base/data" <<'PY'
 import pathlib,shutil,sys
