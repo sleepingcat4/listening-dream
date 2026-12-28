@@ -40,3 +40,12 @@ def sitemap(index):
  # Index finite collection entry points; paginated HTML links expose individual tracks.
  urls=[BASE+'/']+[BASE+'/collections/'+key for key,count in index.stats()['sources'].items() if count and key in NAMES]
  return '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+escape(url)+'</loc></url>' for url in urls)+'</urlset>'
+
+def sitemap_index(index):
+ pages=(index.stats()['total']+9999)//10000
+ urls=[BASE+'/sitemaps/collections.xml']+[BASE+f'/sitemaps/tracks-{page}.xml' for page in range(1,pages+1)]
+ return '<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<sitemap><loc>'+escape(url)+'</loc></sitemap>' for url in urls)+'</sitemapindex>'
+def track_sitemap(index,page):
+ if page<1 or page>(index.stats()['total']+9999)//10000:return None
+ rows=index.db().execute('select opaque from media order by opaque limit 10000 offset ?',((page-1)*10000,))
+ return '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+BASE+'/track/'+row[0]+'</loc></url>' for row in rows)+'</urlset>'

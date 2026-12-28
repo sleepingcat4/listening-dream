@@ -23,5 +23,8 @@ def test_source_membership_metadata_only_and_crawlable_pages(catalog,tmp_path,mo
   assert '<audio ' in client.get('/track/'+cover['id']).text
   assert client.get('/collections/mureka?page=2').status_code==404
   assert client.get('/collections/unknown').status_code==404
-  assert '/collections/ai-cover' in client.get('/sitemap.xml').text
+  assert '/collections/ai-cover' in client.get('/sitemaps/collections.xml').text
+  assert '/sitemaps/tracks-1.xml' in client.get('/sitemap.xml').text
+  assert '/track/'+cover['id'] in client.get('/sitemaps/tracks-1.xml').text
+  assert client.get('/sitemaps/tracks-0.xml').status_code==404
   assert '/sitemap.xml' in client.get('/robots.txt').text

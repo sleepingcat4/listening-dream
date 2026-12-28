@@ -57,6 +57,7 @@ def main():
   if source=='mureka':
    audit_path=snapshot_download(repo,repo_type='dataset',revision=revision,allow_patterns=['audit.json'],cache_dir=args.cache,max_workers=2)
    audit=json.loads((Path(audit_path)/'audit.json').read_text());files=[f['remote'] for f in audit['files']]
+   if not files or len(files)>100 or any(not re.fullmatch(r'data/[a-zA-Z0-9_-]+/batch-\d{5}/metadata\.parquet',name) for name in files):raise ValueError('Unexpected Mureka snapshot paths')
    root=Path(snapshot_download(repo,repo_type='dataset',revision=revision,allow_patterns=files,cache_dir=args.cache,max_workers=2))
    rows=[r for name in files for r in pq.read_table(root/name).to_pylist()]
    if len(rows)!=audit['selected']:raise ValueError('Mureka audit membership mismatch')

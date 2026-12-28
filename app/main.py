@@ -116,7 +116,14 @@ def homepage(request:Request):return Response(seo.home((ROOT/'web/index.html').r
 @app.get('/robots.txt')
 def robots():return Response('User-agent: *\nAllow: /\nSitemap: '+seo.BASE+'/sitemap.xml\n',media_type='text/plain')
 @app.get('/sitemap.xml')
-def sitemap(request:Request):return Response(seo.sitemap(request.app.state.index),media_type='application/xml')
+def sitemap(request:Request):return Response(seo.sitemap_index(request.app.state.index),media_type='application/xml')
+@app.get('/sitemaps/collections.xml')
+def collection_sitemap(request:Request):return Response(seo.sitemap(request.app.state.index),media_type='application/xml')
+@app.get('/sitemaps/tracks-{page}.xml')
+def track_sitemap(page:int,request:Request):
+ document=seo.track_sitemap(request.app.state.index,page)
+ if document is None:raise HTTPException(404,'Sitemap not found')
+ return Response(document,media_type='application/xml')
 @app.get('/collections/{source}')
 def collection(source:str,request:Request,page:int=Query(1,ge=1,le=20000)):
  html=seo.collection(request.app.state.index,source,page)
