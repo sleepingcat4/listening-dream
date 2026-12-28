@@ -23,7 +23,10 @@ class SearchIndex:
   return keys[:8]
  def search(self,query='',vocals='all',length='all',sort='relevance',page=0,size=24,source='all'):
   db=self.db();words=list(dict.fromkeys(tokenize(query)))[:8];params=[];conditions=[]
-  if source!='all':conditions.append('m.source=?');params.append(source)
+  if source!='all':
+   if 'sources' not in self.manifest:
+    if source!='lyria':return {'items':[],'total':0,'limited':False,'has_more':False}
+   else:conditions.append('m.source=?');params.append(source)
   if vocals in ('yes','no','unknown'):
    conditions.append({'yes':'m.vocals=1','no':'m.vocals=0','unknown':'m.vocals is null'}[vocals])
   if length!='all':
