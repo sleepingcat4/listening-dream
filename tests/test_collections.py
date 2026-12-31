@@ -19,7 +19,7 @@ def test_source_membership_metadata_only_and_crawlable_pages(catalog,tmp_path,mo
   home=client.get('/');assert 'href="/track/' in home.text and 'href="/collections/mureka"' in home.text
   assert home.text==client.get('/',headers={'User-Agent':'Googlebot'}).text
   assert 'content="noindex,follow"' in client.get('/?q=dream').text
-  assert 'Metadata only' in client.get('/track/'+mureka[0]['id']).text
+  assert 'Audio not found' in client.get('/track/'+mureka[0]['id']).text
   assert '<audio ' in client.get('/track/'+cover['id']).text
   assert client.get('/collections/mureka?page=2').status_code==404
   assert client.get('/collections/unknown').status_code==404
@@ -28,3 +28,28 @@ def test_source_membership_metadata_only_and_crawlable_pages(catalog,tmp_path,mo
   assert '/track/'+cover['id'] in client.get('/sitemaps/tracks-1.xml').text
   assert client.get('/sitemaps/tracks-0.xml').status_code==404
   assert '/sitemap.xml' in client.get('/robots.txt').text
+
+def test_mureka_external_links(catalog,tmp_path,monkeypatch):
+ import pytest
+ from scripts.mureka_links import attach_links
+ out=tmp_path/'linked'
+ rebuild(catalog,out,{'mureka':('b'*40,[{'song_id':str(i),'title':str(i)} for i in range(3)])})
+ csv=tmp_path/'links.csv'
+ prefix='https://static-cos.mureka.ai/cos-prod/'
+ content=f'song_id,format,media_url\n1,m4a,{prefix}b.m4a\n2,unresolved,\n0,mp3,{prefix}a.mp3\n'
+ for bad in [content.replace('mureka.ai','example.com'),content.replace('0,mp3','1,mp3'),content.split('0,mp3')[0]]:
+  csv.write_text(bad)
+  with pytest.raises(ValueError):attach_links(out/'catalog.sqlite3',csv)
+ csv.write_text(content)
+ assert attach_links(out/'catalog.sqlite3',csv)=={'mp3':1,'m4a':1,'unresolved':1}
+ monkeypatch.setattr(main,'INDEX',out)
+ with TestClient(main.app) as client:
+  items=client.get('/api/search?source=mureka').json()['items']
+  page=client.get('/collections/mureka').text
+  assert 'Open MP3' in page and 'Open M4A' in page and 'AUDIO NOT FOUND' in page
+  for item in items:
+   url=[prefix+'a.mp3',prefix+'b.m4a',None][int(item['title'])]
+   assert item['external_url']==url
+   track=client.get('/track/'+item['id']).text
+   assert (url or 'Audio not found') in track
+   assert client.get('/media/'+item['id']).status_code==404

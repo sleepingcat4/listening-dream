@@ -64,8 +64,7 @@ Tests cover normalization and missing wrappers, lexical/prefix/lyric matching, U
 The **code** is MIT licensed; see [LICENSE](LICENSE). That license does not apply to audio, lyrics or third-party metadata. The collection's source labels, rights flags, popularity counts and model attribution are retained as source claims, not independently verified. Dataset availability does not establish a license to reuse its contents. This project is not affiliated with Google, Flow Music or Hugging Face.
 
 Lyria, AI-Cover and Mureka now share one search. AI-Cover joins verified uploaded
-song metadata with its HF audio; Mureka is explicitly metadata-only and never
-shows a playback control. A collection selector keeps their results separate.
+song metadata with its HF audio; Mureka links open externally. The refresh joins the published URL index by song ID, validates the host and format, and labels missing links “Audio not found.” A collection selector keeps their results separate.
 Source song IDs are namespaced before hashing, so overlapping identifiers cannot
 collide. Source snapshots are pinned to HF commits.
 

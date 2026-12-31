@@ -8,6 +8,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from huggingface_hub import HfApi,snapshot_download
 from scripts.build_index import finish
+from scripts.mureka_links import attach_links
 SOURCES={'mureka':'teamsleeping/Mureka-100K','ai-cover':'teamsleeping/AI-Cover'}
 def number(value):
  try:
@@ -58,7 +59,8 @@ def main():
    audit_path=snapshot_download(repo,repo_type='dataset',revision=revision,allow_patterns=['audit.json'],cache_dir=args.cache,max_workers=2)
    audit=json.loads((Path(audit_path)/'audit.json').read_text());files=[f['remote'] for f in audit['files']]
    if not files or len(files)>100 or any(not re.fullmatch(r'data/[a-zA-Z0-9_-]+/batch-\d{5}/metadata\.parquet',name) for name in files):raise ValueError('Unexpected Mureka snapshot paths')
-   root=Path(snapshot_download(repo,repo_type='dataset',revision=revision,allow_patterns=files,cache_dir=args.cache,max_workers=2))
+   root=Path(snapshot_download(repo,repo_type='dataset',revision=revision,allow_patterns=files+['url-index/mureka-all-urls.csv'],cache_dir=args.cache,max_workers=2))
+   links=root/'url-index/mureka-all-urls.csv'
    rows=[r for name in files for r in pq.read_table(root/name).to_pylist()]
    if len(rows)!=audit['selected']:raise ValueError('Mureka audit membership mismatch')
   else:
@@ -69,5 +71,7 @@ def main():
     # Only current, audio-verified generation records; historical pilots have other layouts.
     if row.get('audio_sha256') and row.get('model')=='Lyria 4':rows.append(row)
   snapshots[source]=(revision,rows)
- print(json.dumps(rebuild(args.base,args.output,snapshots)),flush=True)
+ report=rebuild(args.base,args.output,snapshots)
+ report['mureka_links']=attach_links(args.output/'catalog.sqlite3',links)
+ print(json.dumps(report),flush=True)
 if __name__=='__main__':main()

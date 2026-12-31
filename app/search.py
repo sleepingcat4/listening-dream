@@ -13,7 +13,8 @@ class SearchIndex:
  def media(self,opaque):return self.db().execute('select * from media where opaque=?',(opaque,)).fetchone()
  def stats(self):return {**{k:self.manifest[k] for k in ('total','lyrics_available','duration_available','vocal_labels')},'sources':self.manifest.get('sources',{'lyria':self.manifest['total']})}
  def public(self,row):
-  return {**{k:row[k] for k in ('title','prompt','duration','published','favorites','plays','vocals','has_lyrics')},'id':row['opaque'],'source':row['source'] if 'source' in row.keys() else 'lyria','playable':bool(row['path']) and ('source' not in row.keys() or row['source']!='mureka'),'media_url':'/media/'+row['opaque'] if row['path'] and ('source' not in row.keys() or row['source']!='mureka') else None}
+  link=row['mureka_url'] if 'mureka_url' in row.keys() and row['source']=='mureka' else None
+  return {'external_url':link,**{k:row[k] for k in ('title','prompt','duration','published','favorites','plays','vocals','has_lyrics')},'id':row['opaque'],'source':row['source'] if 'source' in row.keys() else 'lyria','playable':bool(row['path']) and ('source' not in row.keys() or row['source']!='mureka'),'media_url':'/media/'+row['opaque'] if row['path'] and ('source' not in row.keys() or row['source']!='mureka') else None}
  def suggest(self,query):
   words=tokenize(query)
   if not words:return []

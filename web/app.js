@@ -19,11 +19,20 @@ async function play(item){
  paintPlaying();
 }
 function step(offset){const playable=state.items.filter(x=>x.playable),index=playable.findIndex(x=>x.id===current?.id),next=index+offset;if(next>=0&&next<playable.length)play(playable[next]);}
-function details(item,button){detailItem=item;$('#detail-play').hidden=!item.playable;lastFocus=button;$('#detail-title').textContent=item.title;$('#detail-prompt').textContent=item.prompt||'No sound prompt was included in the source metadata.';const facts=[duration(item.duration),number(item.favorites)+' favorites'];if(item.published){const d=new Date(item.published);if(!Number.isNaN(d.valueOf()))facts.push(d.toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}));}$('#detail-facts').textContent=facts.join(' · ');$('#detail-note').textContent=(item.vocals===null?'Vocals not labelled.':item.vocals?'Source reports vocals.':'Source reports no vocals.')+(item.has_lyrics?' Lyrics metadata is available and searchable.':' Lyrics metadata is unavailable.')+(item.playable?' Labels are not independently verified.':' Metadata only; audio is not included in this collection.');$('#detail').showModal();}
+function murekaLink(item,style){
+ const link=el('a',style,'Open '+item.external_url.split('.').pop().toUpperCase()+' ↗');
+ link.href=item.external_url;link.target='_blank';link.rel='noopener noreferrer';
+ link.setAttribute('aria-label',link.textContent+' '+item.title+' on Mureka (new tab)');
+ return link;
+}
+function details(item,button){
+ $('#detail .external-link')?.remove();
+ if(item.external_url)$('#detail-note').after(murekaLink(item,'details external-link'));
+ detailItem=item;$('#detail-play').hidden=!item.playable;lastFocus=button;$('#detail-title').textContent=item.title;$('#detail-prompt').textContent=item.prompt||'No sound prompt was included in the source metadata.';const facts=[duration(item.duration),number(item.favorites)+' favorites'];if(item.published){const d=new Date(item.published);if(!Number.isNaN(d.valueOf()))facts.push(d.toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}));}$('#detail-facts').textContent=facts.join(' · ');$('#detail-note').textContent=(item.vocals===null?'Vocals not labelled.':item.vocals?'Source reports vocals.':'Source reports no vocals.')+(item.has_lyrics?' Lyrics metadata is available and searchable.':' Lyrics metadata is unavailable.')+(item.playable?' Labels are not independently verified.':item.external_url?' Audio opens on Mureka in a new tab.':' Audio not found.');$('#detail').showModal();}
 function closeDetails(){if($('#detail').open)$('#detail').close();lastFocus?.focus();}
 function card(item){
  const article=el('article','track tone-'+(parseInt(item.id.slice(0,2),16)%4));article.dataset.track=item.id;article.dataset.title=item.title;
- const art=el('div','art'),wave=el('span','wave');wave.setAttribute('aria-hidden','true');for(let i=0;i<17;i++)wave.append(el('i'));const button=el('button','play','▶');button.setAttribute('aria-label','Play '+item.title);button.addEventListener('click',()=>play(item));art.append(wave);if(item.playable)art.append(button);else art.append(el('span','metadata-badge','Metadata only'));art.append(el('span','duration',duration(item.duration)));
+ const art=el('div','art'),wave=el('span','wave');wave.setAttribute('aria-hidden','true');for(let i=0;i<17;i++)wave.append(el('i'));const button=el('button','play','▶');button.setAttribute('aria-label','Play '+item.title);button.addEventListener('click',()=>play(item));art.append(wave);if(item.playable)art.append(button);else if(item.external_url)art.append(murekaLink(item,'metadata-badge'));else art.append(el('span','metadata-badge','Audio not found'));art.append(el('span','duration',duration(item.duration)));
  const info=el('div','track-info'),title=el('button','track-title',item.title);title.addEventListener('click',()=>details(item,title));info.append(title,el('p','prompt',item.prompt||'A sound waiting to be discovered. No prompt available.'));
  const foot=el('div','track-foot');foot.append(el('span','source-badge',({'lyria':'Lyria','ai-cover':'AI-Cover','mureka':'Mureka'}[item.source]||'Music')+' · '+number(item.favorites)+' favorites'));const detail=el('button','details','Track details ↗');detail.addEventListener('click',()=>details(item,detail));foot.append(detail);info.append(foot);article.append(art,info);return article;
 }
